@@ -63,3 +63,7 @@ git     https://github.com/me/my-repo main
   have to trust first.
 - **One signature over the whole file.** Nothing is unpacked before it has been checked.
 - **A lock file in Git.** New versions arrive as a change that someone can review.
+
+## Licence
+
+[MIT](LICENSE). What you pack into a bundle keeps its own licence.
