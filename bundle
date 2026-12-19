@@ -1,0 +1,188 @@
+#!/usr/bin/env bash
+# Packs files, container images and Git repositories into one signed file for a network without
+# internet. Run ./bundle help for commands.
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# The signing key, the tools and the downloads live here, so none of them can end up in Git.
+STATE=${BUNDLE_STATE_DIR:-$HOME/.local/state/airgap-bundle}
+TOOLS=$STATE/tools
+CACHE=$STATE/cache
+KEY=${BUNDLE_KEY:-$STATE/signing-key}
+PLATFORM=${BUNDLE_PLATFORM:-linux/arm64}
+
+say() { printf '==> %s\n' "$*"; }
+die() { printf 'error: %s\n' "$*" >&2; exit 1; }
+sha256() { openssl dgst -sha256 -r "$1" | cut -d ' ' -f 1; }
+entries() { sed -E 's/#.*//; /^[[:space:]]*$/d' "$1"; } # a list without comments and empty lines
+label() { tr -c 'a-zA-Z0-9._\n-' '_' <<<"$1"; }         # an address as a file name
+
+workspace() { # a temporary folder for this run, in $WORK
+  WORK=$(mktemp -d "$STATE/work.XXXXXX")
+  trap 'rm -rf "${WORK:?}"' EXIT
+}
+
+fetch() { # fetch ADDRESS FINGERPRINT: download into the cache, or stop if the content is not the expected one
+  local file=$CACHE/$2
+  if [[ ! -f $file ]]; then
+    curl -fsSL --retry 3 --output "$file.part" "$1" || die "can't download $1"
+    [[ $(sha256 "$file.part") == "$2" ]] || die "$1 is not the file that was locked"
+    mv "$file.part" "$file"
+  fi
+  printf '%s\n' "$file"
+}
+
+cmd_setup() { # Download the pinned tools, and make a signing key if there is none
+  local name fingerprint address file
+  umask 077
+  mkdir -p "$TOOLS" "$CACHE"
+  while read -r name fingerprint address; do
+    file=$(fetch "$address" "$fingerprint")
+    if [[ $address == *.tar.gz ]]; then tar -xzf "$file" -C "$TOOLS" "$name"; else cp "$file" "$TOOLS/$name"; fi
+    chmod 700 "$TOOLS/$name"
+  done < <(entries "$ROOT/tools.txt")
+  [[ -s $KEY ]] || ssh-keygen -q -t ed25519 -N '' -C airgap-bundle -f "$KEY"
+  printf 'airgap-bundle namespaces="airgap-bundle" %s\n' "$(cut -d ' ' -f 1,2 "$KEY.pub")" >"$STATE/trusted-signers"
+  say "Ready. Take $STATE/trusted-signers to the offline side once, by hand"
+}
+
+signer_of() { # signer_of IMAGE SIGNERS: who must have signed it, from signers.txt next to the list
+  [[ ! -f $2 ]] || entries "$2" | awk -v image="$1" 'index(image, $1) == 1 { print $2, $3; exit }'
+}
+
+lock_entry() { # lock_entry SIGNERS KIND SOURCE [REF]: one line of the list with its exact content
+  local signers=$1 kind=$2 source=$3 ref=${4:-} file digest identity issuer
+  case $kind in
+    file | archive) # an archive is an image saved to a file, for one that is in no registry
+      file=$(mktemp "$CACHE/new.XXXXXX")
+      curl -fsSL --retry 3 --output "$file" "$source" || die "can't download $source"
+      digest=$(sha256 "$file")
+      mv "$file" "$CACHE/$digest" ;;
+    image)
+      digest=$("$TOOLS/regctl" image digest "$source") || die "can't find $source"
+      read -r identity issuer < <(signer_of "$source" "$signers") || true
+      if [[ -n ${identity:-} ]]; then
+        "$TOOLS/cosign" verify --certificate-identity-regexp="$identity" --certificate-oidc-issuer="$issuer" \
+          "${source%:*}@$digest" >/dev/null 2>&1 || die "$source is not signed by $identity"
+      fi ;;
+    git)
+      digest=$(git ls-remote "$source" "refs/heads/$ref" | cut -f 1)
+      [[ -n $digest ]] || die "$source has no branch $ref" ;;
+    *) die "unknown kind in the list: $kind" ;;
+  esac
+  printf '%s %s %s%s\n' "$kind" "$source" "$digest" "${ref:+ $ref}"
+}
+
+cmd_lock() { # Write down the exact content of everything in a list: ./bundle lock LIST
+  local list=${1:-} line pid pids='' number=0 rc=0
+  [[ -f $list ]] || die "usage: ./bundle lock LIST"
+  [[ -x $TOOLS/regctl ]] || die "run ./bundle setup first"
+  workspace
+  while read -r line; do
+    number=$((number + 1))
+    # shellcheck disable=SC2086 # the words of a line are separate arguments
+    lock_entry "$(dirname "$list")/signers.txt" $line >"$WORK/$(printf %04d "$number")" & pids="$pids $!"
+    ((number % 8)) || { for pid in $pids; do wait "$pid" || rc=1; done; pids=''; } # 8 at a time
+  done < <(entries "$list")
+  for pid in $pids; do wait "$pid" || rc=1; done
+  [[ $rc == 0 ]] || die "nothing was locked"
+  { echo "# Made by ./bundle lock. Every bundle is built from exactly this."; cat "$WORK"/*; } >"$list.lock.new"
+  mv "$list.lock.new" "$list.lock"
+  say "Locked $number items in $list.lock"
+}
+
+list_contents() { # list_contents ARCHIVE DIGEST NAME VERSION: list every program in an image
+  local archive=$1 digest=$2 name=$3 version=$4
+  if [[ ! -s $CACHE/$digest.spdx.json ]]; then
+    "$TOOLS/syft" scan --quiet "oci-archive:$archive" --source-name "$name" --source-version "$version" \
+      --output "spdx-json=$CACHE/$digest.spdx.json.part"
+    mv "$CACHE/$digest.spdx.json.part" "$CACHE/$digest.spdx.json"
+  fi
+  cp "$CACHE/$digest.spdx.json" "$WORK/out/contents/$(label "$name:$version").spdx.json"
+}
+
+add_image() { # add_image SOURCE DIGEST: copy one image from its registry
+  local source=$1 digest=$2 name; name=$(label "$source")
+  # Only our kind of processor. Images that share layers share them in the bundle too.
+  "$TOOLS/regctl" image copy --platform "$PLATFORM" "${source%:*}@$digest" "ocidir://$WORK/images:$name" >/dev/null
+  [[ -s $CACHE/$digest.spdx.json ]] || "$TOOLS/regctl" image export "ocidir://$WORK/images:$name" "$WORK/$name.tar"
+  list_contents "$WORK/$name.tar" "$digest" "${source%:*}" "${source##*:}"
+}
+
+count_holes() { # count_holes LISTING...: known holes by severity, and those that an update would fix
+  local listing
+  printf '%-64s %9s %9s %9s\n' image critical high fixable
+  for listing in "$@"; do
+    "$TOOLS/grype" --quiet "sbom:$listing" --output json | jq -r --arg image "$(basename "$listing" .spdx.json)" '
+      [.matches[] | {id: .vulnerability.id, level: .vulnerability.severity, fixed: (.vulnerability.fix.state == "fixed")}]
+      | unique_by(.id) | [$image, (map(select(.level == "Critical")) | length), (map(select(.level == "High")) | length),
+        (map(select(.fixed and (.level == "Critical" or .level == "High"))) | length)] | @tsv' |
+      awk -F '\t' '{ printf "%-64s %9d %9d %9d\n", $1, $2, $3, $4 }'
+  done
+}
+
+cmd_build() { # Download, inspect, pack and sign what was locked: ./bundle build LIST OUTPUT.tar
+  local list=${1:-} output=${2:-} kind source digest ref name
+  [[ -f $list.lock && $output == *.tar ]] || die "usage: ./bundle build LIST OUTPUT.tar, after ./bundle lock LIST"
+  [[ ! -e $output && ! -e $output.sig ]] || die "$output already exists"
+  [[ -s $KEY ]] || die "run ./bundle setup first"
+  workspace
+  mkdir -p "$WORK/out"/{files,git,contents}
+  cp "$list.lock" "$WORK/out/lock.txt"
+
+  while read -r kind source digest ref; do
+    say "Adding $source"
+    name=$(basename "$source" .git)
+    case $kind in
+      file | archive)
+        [[ ! -e $WORK/out/files/$name ]] || die "two files are called $name"
+        cp "$(fetch "$source" "$digest")" "$WORK/out/files/$name"
+        [[ $kind == file ]] || list_contents "$WORK/out/files/$name" "$digest" "${name%.tar}" local ;;
+      image) add_image "$source" "$digest" ;;
+      git)
+        git clone --quiet --bare "$source" "$WORK/$name.git"
+        git -C "$WORK/$name.git" update-ref "refs/heads/$ref" "$digest"
+        git -C "$WORK/$name.git" bundle create --quiet "$WORK/out/git/$name.bundle" "refs/heads/$ref" ;;
+    esac
+  done < <(entries "$list.lock")
+
+  if [[ -d $WORK/images ]]; then
+    # Give every image its full name, which containerd looks for when it imports the archive.
+    entries "$list.lock" | awk '$1 == "image" { print $2 }' |
+      while read -r source; do printf '%s %s\n' "$(label "$source")" "$source"; done |
+      jq -Rn '[inputs | split(" ") | {(.[0]): .[1]}] | add' >"$WORK/names.json"
+    jq --slurpfile names "$WORK/names.json" '.manifests[].annotations |=
+      (. + {"io.containerd.image.name": $names[0][.["org.opencontainers.image.ref.name"]]})' "$WORK/images/index.json" >"$WORK/index.json"
+    mv "$WORK/index.json" "$WORK/images/index.json"
+    tar -cf "$WORK/out/images.tar" -C "$WORK/images" oci-layout index.json blobs
+  fi
+  if compgen -G "$WORK/out/contents/*" >/dev/null; then
+    say "Looking for known security holes"
+    count_holes "$WORK/out/contents"/*.spdx.json | tee "$WORK/out/holes.txt"
+  fi
+
+  tar -cf "$WORK/bundle.tar" -C "$WORK/out" .
+  ssh-keygen -q -Y sign -f "$KEY" -n airgap-bundle "$WORK/bundle.tar"
+  mv "$WORK/bundle.tar.sig" "$output.sig"
+  mv "$WORK/bundle.tar" "$output"
+  say "Built $output ($(du -h "$output" | cut -f 1 | tr -d ' ')) and $output.sig"
+}
+
+cmd_check() { # Check the scripts, and that a changed bundle is refused
+  shellcheck -x "$ROOT/bundle" "$ROOT/open-bundle" "$ROOT"/tests/*.sh
+  bash "$ROOT/tests/selftest.sh"
+}
+
+cmd_help() {
+  printf 'Usage: ./bundle COMMAND\n\n'
+  sed -nE 's/^cmd_([a-z]+)\(\) \{.*# (.*)$/  \1\t\2/p' "$ROOT/bundle" | expand -t 12
+  printf '\nOn the offline side: ./open-bundle BUNDLE.tar TRUSTED_SIGNERS FOLDER\n'
+}
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+  command=${1:-help}
+  [[ $# -eq 0 ]] || shift
+  declare -F "cmd_$command" >/dev/null || die "unknown command: $command (try ./bundle help)"
+  "cmd_$command" "$@"
+  exit
+fi
