@@ -169,6 +169,7 @@ cmd_build() { # Download, inspect, pack and sign what was locked: ./bundle build
 }
 
 cmd_check() { # Check the scripts, and that a changed bundle is refused
+  command -v shellcheck >/dev/null || die "install ShellCheck first: https://www.shellcheck.net"
   shellcheck -x "$ROOT/bundle" "$ROOT/open-bundle" "$ROOT"/tests/*.sh
   bash "$ROOT/tests/selftest.sh"
 }

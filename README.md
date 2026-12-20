@@ -3,7 +3,7 @@
 Packs files, container images and Git repositories into one signed file, for installing software on a network that has no
 internet.
 
-It was built for [highly-available-kubernetes](https://github.com/NeshHari/highly-available-kubernetes), but works with any list.
+A project by [Nesh Hari](https://github.com/NeshHari). It was built for [highly-available-kubernetes](https://github.com/NeshHari/highly-available-kubernetes), but works with any list.
 
 ```text
    connected side                                       offline side
@@ -14,7 +14,7 @@ It was built for [highly-available-kubernetes](https://github.com/NeshHari/highl
 
 ## Use it
 
-On a Mac with an Apple chip:
+On a Mac with an Apple chip, with [jq](https://jqlang.org) installed:
 
 ```bash
 ./bundle setup                       # install the pinned tools and make a signing key
@@ -48,7 +48,7 @@ git     https://github.com/me/my-repo main
 | A bundle is changed on its way, or made by a stranger | `open-bundle` refuses it before reading anything inside |
 | Nobody knows what is in a bundle | It carries a list of every program in every image (SPDX), and a count of known security holes |
 
-`./bundle check` tests the first and third with bundles that were tampered with.
+`./bundle check` tests the first and third with bundles that were tampered with. It needs [ShellCheck](https://www.shellcheck.net).
 
 ## What it doesn't do
 
@@ -64,6 +64,19 @@ git     https://github.com/me/my-repo main
 - **One signature over the whole file.** Nothing is unpacked before it has been checked.
 - **A lock file in Git.** New versions arrive as a change that someone can review.
 
+## Credits
+
+None of these are part of this repository. `./bundle setup` downloads the first four from their makers.
+
+| Tool | What it does here | Licence |
+|---|---|---|
+| [regctl](https://github.com/regclient/regclient) | Copies images from their registries | Apache 2.0 |
+| [Cosign](https://github.com/sigstore/cosign) | Checks who signed an image | Apache 2.0 |
+| [Syft](https://github.com/anchore/syft) | Lists the programs in an image | Apache 2.0 |
+| [Grype](https://github.com/anchore/grype) | Looks for known security holes | Apache 2.0 |
+| [jq](https://github.com/jqlang/jq) | Reads and changes JSON | MIT |
+| [ShellCheck](https://github.com/koalaman/shellcheck) | Checks the scripts | GPL 3.0 |
+
 ## Licence
 
-[MIT](LICENSE). What you pack into a bundle keeps its own licence.
+Copyright © 2026 Nesh Hari, under the [MIT licence](LICENSE). What you pack into a bundle keeps its own licence.
