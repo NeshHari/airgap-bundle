@@ -1,0 +1,4 @@
+# A small example: one image, one file and one Git repository.
+image docker.io/rancher/mirrored-pause:3.10.2
+file  https://github.com/k3s-io/k3s/releases/download/v1.37.4%2Bk3s1/k3s-images.txt
+git   https://github.com/octocat/Hello-World master

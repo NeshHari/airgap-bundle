@@ -1,0 +1,4 @@
+# Made by ./bundle lock. Every bundle is built from exactly this.
+image docker.io/rancher/mirrored-pause:3.10.2 sha256:f548e0e8e3dc1896ca956272154dde3314e8cc4fde0a57577ee9fa1c63f5baf4
+file https://github.com/k3s-io/k3s/releases/download/v1.37.4%2Bk3s1/k3s-images.txt 0c9fa02811cb017a5db02e25310dbd0b35786cd8da3d68b63f24a4e0f79582fd
+git https://github.com/octocat/Hello-World 7fd1a60b01f91b314f59955a4e4d4e80d8edf11d master

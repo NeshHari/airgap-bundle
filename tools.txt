@@ -1,0 +1,6 @@
+# Tools that build a bundle, for Macs with Apple chips. ./bundle setup checks each fingerprint (SHA-256).
+# name  fingerprint  address
+regctl 6001ea1a5e34eaf55bb23be2814e5c051faba4d490398b0ccf87558256edaf94 https://github.com/regclient/regclient/releases/download/v0.12.0/regctl-darwin-arm64
+cosign b631fe3891235e5359c0564b789b958862b36cb16ef476954caac7e57c150522 https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-darwin-arm64
+syft 24818be31c9473ad791e80802412e0942da8a2747facb53432b0c3053a699053 https://github.com/anchore/syft/releases/download/v1.58.0/syft_1.58.0_darwin_arm64.tar.gz
+grype 0b7a3ebc5060c8b5d45c3f888c8d51c7d07b722326618c4bd3b1cfcffc5ed2e8 https://github.com/anchore/grype/releases/download/v0.124.0/grype_0.124.0_darwin_arm64.tar.gz
