@@ -40,6 +40,16 @@ ssh-keygen -q -Y sign -f "$sandbox/stranger" -n airgap-bundle "$sandbox/foreign.
 refuses "a stranger's signature" "not signed by anyone" open "$sandbox/foreign.tar"
 cp "$bundle" "$sandbox/unsigned.tar"
 refuses "a bundle without a signature" "both needed" open "$sandbox/unsigned.tar"
+printf 'airgap-bundle valid-before="20200101",namespaces="airgap-bundle" %s\n' "$(cut -d ' ' -f 1,2 "$sandbox/state/signing-key.pub")" >"$sandbox/retired"
+refuses "a key that has been retired" "not signed by anyone" "$here/open-bundle" "$bundle" "$sandbox/retired" "$sandbox/refused"
+
+# An older bundle is still genuine, so only the note of what was opened before can stop it.
+sleep 1
+"$here/bundle" build "$sandbox/list" "$sandbox/newer.tar" >/dev/null
+"$here/open-bundle" "$sandbox/newer.tar" "$sandbox/signers" "$sandbox/newer" >/dev/null || fail "refused a newer bundle"
+refuses "an older bundle" "older than one" open "$bundle"
+"$here/open-bundle" --older "$bundle" "$sandbox/signers" "$sandbox/older" >/dev/null || fail "refused to go back on purpose"
+refuses "an older bundle after going back once" "older than one" open "$bundle"
 [[ ! -e $sandbox/refused ]] || fail "unpacked something from a refused bundle"
 
 # The address now serves something else than when the list was locked.

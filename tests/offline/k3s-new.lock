@@ -1,0 +1,13 @@
+# Made by ./bundle lock. Every bundle is built from exactly this.
+file https://github.com/k3s-io/k3s/releases/download/v1.37.4%2Bk3s1/k3s ad6b0a993104a25431e33689048daa021c446e0dbe084da22ab3efe4cea65107
+file https://raw.githubusercontent.com/k3s-io/k3s/v1.37.4%2Bk3s1/install.sh ed01f89fd977bf20ac1516bbebf8370bf3ddbaa55dac8aba610956a4c78cc00b
+image docker.io/rancher/klipper-helm:v0.14.2-build20261207 sha256:16eb9e59f826bc37a35fd1d128203100dbc75dce31d18e7a284fe7a35415b163
+image docker.io/rancher/klipper-lb:v0.4.18 sha256:fb8981e8c235a6e276dc94033948e60f1a82219c579629b957dfa1d640b64a72
+image docker.io/rancher/local-path-provisioner:v0.0.38 sha256:fda898fc822433e0e6372c66eca1959c135d666a1677123782b6ce5364a2769c
+image docker.io/rancher/mirrored-coredns-coredns:1.15.0 sha256:0a9d8c8ddf34347eb59aad9a8784f0710de88d6d112726d11d271f9bc6daca26
+image docker.io/rancher/mirrored-library-busybox:1.38.0 sha256:fd7dc98638c8e305f4dc34e979f1c0fdfdcaeb0fbf8fcff77ae834b6da3d7e6e
+image docker.io/rancher/mirrored-library-traefik:3.8.1 sha256:e7db1d52872c35deece0a5094549bd49ff8f63f940b88b92b9fc6a48a80c729a
+image docker.io/rancher/mirrored-metrics-server:v0.9.1 sha256:9b0ba1926e1d3089673f45461c3c1416109dea33b3ba3434048defd380df329b
+image docker.io/rancher/mirrored-pause:3.10.2 sha256:f548e0e8e3dc1896ca956272154dde3314e8cc4fde0a57577ee9fa1c63f5baf4
+file https://dl.rockylinux.org/pub/rocky/10/BaseOS/x86_64/os/Packages/k/kernel-modules-6.12.0-264.16.1.el10_3.x86_64.rpm 4848b29bef20c99c8687301f3eba2d0fde010aa3f9b80d82ec8833f51f835e4a
+file https://dl.rockylinux.org/pub/rocky/10/BaseOS/x86_64/os/Packages/k/kernel-modules-extra-6.12.0-264.16.1.el10_3.x86_64.rpm cc36d20cd4768cab7dcf69a6f387fb5d64e1bcb2c160965f0d8151a37bb41c74

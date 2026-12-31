@@ -1,6 +1,10 @@
-# Tools that build a bundle, for Macs with Apple chips. ./bundle setup checks each fingerprint (SHA-256).
-# name  fingerprint  address
-regctl 6001ea1a5e34eaf55bb23be2814e5c051faba4d490398b0ccf87558256edaf94 https://github.com/regclient/regclient/releases/download/v0.12.0/regctl-darwin-arm64
-cosign b631fe3891235e5359c0564b789b958862b36cb16ef476954caac7e57c150522 https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-darwin-arm64
-syft 24818be31c9473ad791e80802412e0942da8a2747facb53432b0c3053a699053 https://github.com/anchore/syft/releases/download/v1.58.0/syft_1.58.0_darwin_arm64.tar.gz
-grype 0b7a3ebc5060c8b5d45c3f888c8d51c7d07b722326618c4bd3b1cfcffc5ed2e8 https://github.com/anchore/grype/releases/download/v0.124.0/grype_0.124.0_darwin_arm64.tar.gz
+# Tools that build a bundle. ./bundle setup picks those for this computer, and checks each fingerprint (SHA-256).
+# computer  name  fingerprint  address
+Darwin-arm64 regctl 6001ea1a5e34eaf55bb23be2814e5c051faba4d490398b0ccf87558256edaf94 https://github.com/regclient/regclient/releases/download/v0.12.0/regctl-darwin-arm64
+Darwin-arm64 cosign b631fe3891235e5359c0564b789b958862b36cb16ef476954caac7e57c150522 https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-darwin-arm64
+Darwin-arm64 syft 24818be31c9473ad791e80802412e0942da8a2747facb53432b0c3053a699053 https://github.com/anchore/syft/releases/download/v1.58.0/syft_1.58.0_darwin_arm64.tar.gz
+Darwin-arm64 grype 0b7a3ebc5060c8b5d45c3f888c8d51c7d07b722326618c4bd3b1cfcffc5ed2e8 https://github.com/anchore/grype/releases/download/v0.124.0/grype_0.124.0_darwin_arm64.tar.gz
+Linux-x86_64 regctl 5d29de7d03b04b50e03d7504bf57430d0d0cb434ffa126989b09960f1b0180e4 https://github.com/regclient/regclient/releases/download/v0.12.0/regctl-linux-amd64
+Linux-x86_64 cosign 51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-linux-amd64
+Linux-x86_64 syft 8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8 https://github.com/anchore/syft/releases/download/v1.58.0/syft_1.58.0_linux_amd64.tar.gz
+Linux-x86_64 grype eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe https://github.com/anchore/grype/releases/download/v0.124.0/grype_0.124.0_linux_amd64.tar.gz

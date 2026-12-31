@@ -1,0 +1,14 @@
+# Everything K3s v1.37.2 needs, for an install without internet.
+file  https://github.com/k3s-io/k3s/releases/download/v1.37.2%2Bk3s1/k3s
+file  https://raw.githubusercontent.com/k3s-io/k3s/v1.37.2%2Bk3s1/install.sh
+image docker.io/rancher/klipper-helm:v0.13.3-build20261021
+image docker.io/rancher/klipper-lb:v0.4.17
+image docker.io/rancher/local-path-provisioner:v0.0.37
+image docker.io/rancher/mirrored-coredns-coredns:1.14.7
+image docker.io/rancher/mirrored-library-busybox:1.37.0
+image docker.io/rancher/mirrored-library-traefik:3.7.15
+image docker.io/rancher/mirrored-metrics-server:v0.9.0
+image docker.io/rancher/mirrored-pause:3.10.2
+# K3s needs the last of these on Rocky Linux 10, and it needs the other. Both must match the kernel of the server in run.sh.
+file  https://dl.rockylinux.org/pub/rocky/10/BaseOS/x86_64/os/Packages/k/kernel-modules-6.12.0-264.16.1.el10_3.x86_64.rpm
+file  https://dl.rockylinux.org/pub/rocky/10/BaseOS/x86_64/os/Packages/k/kernel-modules-extra-6.12.0-264.16.1.el10_3.x86_64.rpm

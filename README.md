@@ -16,7 +16,8 @@ images and repositories.
 
 ## Use it
 
-Build the bundle on an Apple Silicon Mac with [jq](https://jqlang.org) installed:
+Build the bundle on an Apple Silicon Mac or an Intel or AMD computer with Linux. It needs [jq](https://jqlang.org), and
+`BUNDLE_PLATFORM` set to `linux/amd64` if the images are for Intel or AMD servers:
 
 ```bash
 ./bundle setup                       # install the pinned tools and make a signing key
@@ -48,17 +49,34 @@ git     https://github.com/me/my-repo main
 - `build` stops if a download has changed since it was locked.
 - `open-bundle` refuses a bundle that was altered in transit or signed by someone you don't trust. It checks the signature over
   the whole file before unpacking anything.
+- `open-bundle` also refuses a bundle that is older than the last one it opened from the same list, even if its signature is
+  valid. To go back to an earlier version on purpose, use `--older`.
 
 Each bundle also contains an SPDX list of the programs in every image and a count of their known vulnerabilities.
 
-`./bundle check` tests the `build` and `open-bundle` checks by tampering with files. It needs
+## How I tested it
+
+`./bundle check` tampers with bundles and checks that each one is refused for the right reason. It needs
 [ShellCheck](https://www.shellcheck.net).
+
+[tests/offline](tests/offline) installs and upgrades Kubernetes from real bundles, on a server that has no network card. GitHub
+runs it after every change, and [the logs are open](../../actions/workflows/check.yml):
+
+1. It packs two versions of K3s into two bundles, with all their images and the kernel packages that K3s needs on Rocky Linux.
+2. It starts a Rocky Linux server without a network card and gives it the bundles on a disc.
+3. It installs the first version and waits until every part of K3s runs.
+4. It upgrades to the second version and checks that the data is still there.
+5. It checks that every running image is in the bundle's lock file.
+6. It checks that the older bundle is now refused, and so is a copy with one changed byte.
 
 ## Limits
 
 - Most publishers don't sign their images in a way that `lock` can check. Those are only pinned to an exact digest.
 - Known vulnerabilities are reported, but they don't stop a build.
-- An old bundle keeps a valid signature, so someone could pass it off as new. Check the version on the offline side.
+- The offline side can only spot an old bundle if it has opened a newer one. For the first bundle, check the version yourself.
+- To replace a signing key, add the new key to `trusted-signers` and give the old line a `valid-before` date. That has to be done
+  by hand on each offline machine.
+- The offline test installs one K3s server. It doesn't install K3s's SELinux rules, which come from a package repository.
 - The signing key is a file on the connected computer. To use a hardware key through OpenSSH, set `BUNDLE_KEY`.
 
 ## Design choices

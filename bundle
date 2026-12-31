@@ -33,14 +33,15 @@ fetch() { # fetch ADDRESS FINGERPRINT: download into the cache, or stop if the c
 }
 
 cmd_setup() { # Download the pinned tools, and make a signing key if there is none
-  local name fingerprint address file
+  local computer name fingerprint address file; computer=$(uname -s)-$(uname -m)
+  grep -q "^$computer " "$ROOT/tools.txt" || die "tools.txt has no tools for $computer"
   umask 077
   mkdir -p "$TOOLS" "$CACHE"
   while read -r name fingerprint address; do
     file=$(fetch "$address" "$fingerprint")
     if [[ $address == *.tar.gz ]]; then tar -xzf "$file" -C "$TOOLS" "$name"; else cp "$file" "$TOOLS/$name"; fi
     chmod 700 "$TOOLS/$name"
-  done < <(entries "$ROOT/tools.txt")
+  done < <(entries "$ROOT/tools.txt" | sed -n "s/^$computer //p")
   [[ -s $KEY ]] || ssh-keygen -q -t ed25519 -N '' -C airgap-bundle -f "$KEY"
   printf 'airgap-bundle namespaces="airgap-bundle" %s\n' "$(cut -d ' ' -f 1,2 "$KEY.pub")" >"$STATE/trusted-signers"
   say "Ready. Take $STATE/trusted-signers to the offline side once, by hand"
@@ -129,6 +130,8 @@ cmd_build() { # Download, inspect, pack and sign what was locked: ./bundle build
   workspace
   mkdir -p "$WORK/out"/{files,git,contents}
   cp "$list.lock" "$WORK/out/lock.txt"
+  # The offline side remembers this, and refuses an older bundle of the same list.
+  printf '%s %s\n' "$(label "$(basename "$list")")" "$(date +%s)" >"$WORK/out/release.txt"
 
   while read -r kind source digest ref; do
     say "Adding $source"
