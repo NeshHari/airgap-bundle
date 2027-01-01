@@ -26,9 +26,15 @@ ready() { # ready VERSION: the server runs it, and everything that K3s starts by
     done
 }
 
-wait_for() { # wait_for VERSION
+only_locked_images() { # only_locked_images FOLDER: every Pod uses images from the bundle that was opened there
+  k3s kubectl get pods -A -o 'jsonpath={range .items[*].spec.containers[*]}{.image}{"\n"}{end}' | sort -u |
+    while read -r image; do grep -qF "${image#docker.io/} " "$1/lock.txt" || exit 1; done
+}
+
+# K3s replaces its own parts a little after it has restarted, so for a while the old ones still look ready.
+wait_for() { # wait_for VERSION FOLDER
   local tries=0
-  until ready "$1" >/dev/null 2>&1; do
+  until ready "$1" >/dev/null 2>&1 && only_locked_images "$2"; do
     ((++tries < 120)) || { k3s kubectl get pods -A; k3s kubectl get events -A | tail -n 20; return 1; }
     sleep 5
   done
@@ -51,20 +57,17 @@ old=$(locked_version /root/old)
 rpmkeys --import /etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-10
 rpm --install /root/old/files/kernel-modules-*.rpm
 install_k3s /root/old
-wait_for "$old"
+wait_for "$old" /root/old
 say "installed K3s $old from the first bundle, and all its parts run"
 k3s kubectl create configmap kept --from-literal=from="$old" >/dev/null
 
 bash /disc/open-bundle /disc/new.tar /root/trusted-signers /root/new
 new=$(locked_version /root/new)
 install_k3s /root/new
-wait_for "$new"
+wait_for "$new" /root/new
 [[ $(k3s kubectl get configmap kept -o 'jsonpath={.data.from}') == "$old" ]]
 say "upgraded to K3s $new from the second bundle, and kept the data"
-
-# Every image that is running must be one that was locked.
-k3s kubectl get pods -A -o 'jsonpath={range .items[*].spec.containers[*]}{.image}{"\n"}{end}' | sort -u |
-  while read -r image; do grep -qF "${image#docker.io/} " /root/new/lock.txt; done
+only_locked_images /root/new
 say "every running image is in the bundle's lock file"
 
 if bash /disc/open-bundle /disc/old.tar /root/trusted-signers /root/again 2>/root/message; then false; fi
