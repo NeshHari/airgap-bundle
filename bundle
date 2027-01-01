@@ -92,21 +92,24 @@ cmd_lock() { # Write down the exact content of everything in a list: ./bundle lo
   say "Locked $number items in $list.lock"
 }
 
+# One digest can stand for an image on several kinds of processor, so their listings are kept apart.
+listing_of() { printf '%s/%s.%s.spdx.json\n' "$CACHE" "$1" "${PLATFORM//\//-}"; }
+
 list_contents() { # list_contents ARCHIVE DIGEST NAME VERSION: list every program in an image
-  local archive=$1 digest=$2 name=$3 version=$4
-  if [[ ! -s $CACHE/$digest.spdx.json ]]; then
+  local archive=$1 listing; listing=$(listing_of "$2"); local name=$3 version=$4
+  if [[ ! -s $listing ]]; then
     "$TOOLS/syft" scan --quiet "oci-archive:$archive" --source-name "$name" --source-version "$version" \
-      --output "spdx-json=$CACHE/$digest.spdx.json.part"
-    mv "$CACHE/$digest.spdx.json.part" "$CACHE/$digest.spdx.json"
+      --output "spdx-json=$listing.part"
+    mv "$listing.part" "$listing"
   fi
-  cp "$CACHE/$digest.spdx.json" "$WORK/out/contents/$(label "$name:$version").spdx.json"
+  cp "$listing" "$WORK/out/contents/$(label "$name:$version").spdx.json"
 }
 
 add_image() { # add_image SOURCE DIGEST: copy one image from its registry
   local source=$1 digest=$2 name; name=$(label "$source")
   # Only our kind of processor. Images that share layers share them in the bundle too.
   "$TOOLS/regctl" image copy --platform "$PLATFORM" "${source%:*}@$digest" "ocidir://$WORK/images:$name" >/dev/null
-  [[ -s $CACHE/$digest.spdx.json ]] || "$TOOLS/regctl" image export "ocidir://$WORK/images:$name" "$WORK/$name.tar"
+  [[ -s $(listing_of "$digest") ]] || "$TOOLS/regctl" image export "ocidir://$WORK/images:$name" "$WORK/$name.tar"
   list_contents "$WORK/$name.tar" "$digest" "${source%:*}" "${source##*:}"
 }
 
